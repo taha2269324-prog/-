@@ -568,54 +568,270 @@ $("file").onchange = async e => {
 const APP_AUTHOR = "محمد إيهاب إسماعيل طه";
 const APP_SHARE_NOTE = "إذا أفادك التطبيق، نرجو نشره ومشاركته مع الأهل والجيران لتعم الفائدة.";
 
+function roundRectPath(ctx, x, y, w, h, r) {
+  const rad = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rad, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rad);
+  ctx.arcTo(x + w, y + h, x, y + h, rad);
+  ctx.arcTo(x, y + h, x, y, rad);
+  ctx.arcTo(x, y, x + w, y, rad);
+  ctx.closePath();
+}
+
+function drawFlagIcon(ctx, x, y, w, h) {
+  ctx.save();
+  roundRectPath(ctx, x, y, w, h, 10);
+  ctx.clip();
+  ctx.fillStyle = "#111827"; ctx.fillRect(x, y, w, h / 3);
+  ctx.fillStyle = "#ffffff"; ctx.fillRect(x, y + h / 3, w, h / 3);
+  ctx.fillStyle = "#15803d"; ctx.fillRect(x, y + (h * 2) / 3, w, h / 3);
+  ctx.fillStyle = "#dc2626";
+  ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + w * 0.45, y + h / 2); ctx.lineTo(x, y + h); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+
 $("pdf").onclick = () => {
   const list = monthTx();
-  const total = list.reduce((a, t) => a + toILS(t.amt, t.cur || "ILS"), 0);
+  const key = mk(Y, M);
+  const budget = Number(S.budgets[key]) || 0;
+  const income = Number(S.incomes[key]) || 0;
+  const totalILS = list.filter(t => !(S.excludeAid && t.pri === "aid")).reduce((a, t) => a + toILS(t.amt, t.cur || "ILS"), 0);
+  const basePool = budget > 0 ? budget : income;
+  const remainingILS = basePool > 0 ? basePool - totalILS : 0;
+
+  const daysInMonth = new Date(Y, M + 1, 0).getDate();
+  const isCurMonth = (now.getFullYear() === Y && now.getMonth() === M);
+  const elapsedDays = isCurMonth ? Math.max(1, now.getDate()) : daysInMonth;
+  const avgDailyILS = totalILS / elapsedDays;
+
   const cv = document.createElement("canvas");
-  cv.width = 1240;
-  cv.height = 1754;
+  cv.width = 1080;
+  cv.height = 1620;
   const x = cv.getContext("2d");
 
-  x.fillStyle = "#fff";
+  // خلفية عامة ناعمة
+  const bgGrad = x.createLinearGradient(0, 0, 0, cv.height);
+  bgGrad.addColorStop(0, "#eef6f2");
+  bgGrad.addColorStop(1, "#e3efe9");
+  x.fillStyle = bgGrad;
   x.fillRect(0, 0, cv.width, cv.height);
+
   x.direction = "rtl";
+
+  // 1. الترويسة الخضراء بطابع فلسطيني
+  x.save();
+  roundRectPath(x, 24, 24, 1032, 275, 34);
+  x.clip();
+  const headGrad = x.createLinearGradient(24, 24, 1056, 299);
+  headGrad.addColorStop(0, "#0b5d47");
+  headGrad.addColorStop(0.55, "#15805d");
+  headGrad.addColorStop(1, "#2a9d79");
+  x.fillStyle = headGrad;
+  x.fillRect(24, 24, 1032, 275);
+
+  // موجة زخرفية سفلية في الترويسة
+  x.fillStyle = "rgba(255,255,255,0.14)";
+  x.beginPath();
+  x.moveTo(24, 255);
+  x.quadraticCurveTo(320, 200, 620, 255);
+  x.quadraticCurveTo(880, 300, 1056, 235);
+  x.lineTo(1056, 299);
+  x.lineTo(24, 299);
+  x.closePath();
+  x.fill();
+
+  // شارة محفظة مبسطة على اليمين
+  roundRectPath(x, 865, 68, 138, 118, 24);
+  x.fillStyle = "#10b981";
+  x.fill();
+  x.fillStyle = "#fbbf24";
+  x.beginPath(); x.arc(920, 68, 24, 0, Math.PI * 2); x.fill();
+  x.beginPath(); x.arc(955, 62, 24, 0, Math.PI * 2); x.fill();
+  x.fillStyle = "#065f46";
+  roundRectPath(x, 945, 110, 58, 32, 16);
+  x.fill();
+
+  // علم فلسطين في الزاوية العلوية اليسرى
+  drawFlagIcon(x, 66, 56, 135, 84);
+
+  // العنوان والشهر واسم المطور
   x.textAlign = "right";
+  x.fillStyle = "#ffffff";
+  x.font = "bold 56px Tahoma, sans-serif";
+  x.fillText("سجل المصاريف", 830, 128);
 
-  x.fillStyle = "#17302b";
-  x.font = "bold 50px sans-serif";
-  x.fillText(`سجل المصاريف — ${MN[M]} ${Y}`, 1170, 120);
+  x.font = "bold 36px Tahoma, sans-serif";
+  x.fillStyle = "#d1fae5";
+  x.fillText(`📅 ${MN[M]} ${Y}`, 830, 182);
 
-  x.font = "32px sans-serif";
-  x.fillText(`الإجمالي: ${rawFmt(fromILS(total))} · ${list.length} عملية`, 1170, 190);
+  x.font = "25px Tahoma, sans-serif";
+  x.fillStyle = "#ecfdf5";
+  x.fillText(`إعداد: ${APP_AUTHOR}`, 830, 228);
+  x.restore();
 
-  x.fillStyle = "#0f766e";
-  x.font = "bold 30px sans-serif";
-  x.fillText(`إعداد: ${APP_AUTHOR}`, 1170, 245);
-
-  x.fillStyle = "#17302b";
-  x.font = "30px sans-serif";
-  let y = 320;
-  list.slice(0, 28).forEach(t => {
-    x.fillText(`${t.name} (${t.cat}) — ${rawFmt(t.amt, t.cur || "ILS")}`, 1170, y);
-    y += 44;
+  // 2. أربع بطاقات إحصائية
+  const kpis = [
+    { icon: "🪙", label: "إجمالي المصروفات", val: rawFmt(fromILS(totalILS)), accent: "#d97706" },
+    { icon: "👛", label: basePool > 0 ? "المتبقي من الميزانية" : "الميزانية غير محددة", val: basePool > 0 ? rawFmt(fromILS(remainingILS)) : "—", accent: "#0f766e" },
+    { icon: "🛒", label: "عدد العمليات", val: String(list.length), accent: "#111827" },
+    { icon: "📊", label: "متوسط الصرف اليومي", val: rawFmt(fromILS(avgDailyILS)), accent: "#065f46" }
+  ];
+  const gap = 16, cardW = (1032 - gap * 3) / 4;
+  kpis.forEach((k, idx) => {
+    const cx = 24 + idx * (cardW + gap), cy = 322;
+    roundRectPath(x, cx, cy, cardW, 168, 22);
+    x.fillStyle = "#dceee7";
+    x.fill();
+    x.textAlign = "center";
+    x.font = "34px Tahoma, sans-serif";
+    x.fillText(k.icon, cx + cardW / 2, cy + 52);
+    x.fillStyle = "#1f2937";
+    x.font = "bold 21px Tahoma, sans-serif";
+    x.fillText(k.label, cx + cardW / 2, cy + 92);
+    x.fillStyle = k.accent;
+    x.font = "bold 30px Tahoma, sans-serif";
+    x.fillText(k.val, cx + cardW / 2, cy + 140);
   });
 
-  // تذييل مضمون الظهور أسفل البنود مباشرة + خط خفيف
-  const footY = Math.max(y + 40, 1560);
-  x.strokeStyle = "#0f766e";
-  x.lineWidth = 3;
-  x.beginPath();
-  x.moveTo(70, footY);
-  x.lineTo(1170, footY);
-  x.stroke();
+  // 3. قسم تفاصيل المصاريف حسب التصنيف
+  roundRectPath(x, 24, 514, 1032, 540, 26);
+  x.fillStyle = "#ffffff";
+  x.fill();
 
+  roundRectPath(x, 24, 514, 1032, 74, 26);
+  x.fillStyle = "#0b6b4f";
+  x.fill();
+  x.textAlign = "right";
+  x.fillStyle = "#ffffff";
+  x.font = "bold 34px Tahoma, sans-serif";
+  x.fillText("📋 تفاصيل المصاريف", 1024, 563);
+
+  const catSums = {};
+  list.forEach(t => {
+    const v = toILS(t.amt, t.cur || "ILS");
+    catSums[t.cat || "عام"] = (catSums[t.cat || "عام"] || 0) + v;
+  });
+  const rows = Object.entries(catSums).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  if (!rows.length) rows.push(["لا توجد مصاريف هذا الشهر", 0]);
+
+  const rowColors = ["#16a34a", "#2563eb", "#0284c7", "#ea580c", "#0d9488", "#6366f1"];
+  rows.forEach(([cat, val], idx) => {
+    const ry = 608 + idx * 74;
+    if (idx > 0) {
+      x.strokeStyle = "#e5e7eb";
+      x.lineWidth = 1.5;
+      x.beginPath(); x.moveTo(56, ry - 12); x.lineTo(1024, ry - 12); x.stroke();
+    }
+    // شارة المبلغ على اليسار
+    roundRectPath(x, 56, ry, 210, 50, 14);
+    x.fillStyle = "#dcfce7";
+    x.fill();
+    x.fillStyle = "#14532d";
+    x.font = "bold 25px Tahoma, sans-serif";
+    x.textAlign = "center";
+    x.fillText(rawFmt(fromILS(val)), 161, ry + 34);
+
+    // اسم التصنيف على اليمين
+    x.textAlign = "right";
+    x.fillStyle = "#111827";
+    x.font = "bold 27px Tahoma, sans-serif";
+    x.fillText(cat, 962, ry + 34);
+
+    // دائرة لونية صغيرة
+    x.fillStyle = rowColors[idx % rowColors.length];
+    x.beginPath(); x.arc(1002, ry + 25, 18, 0, Math.PI * 2); x.fill();
+  });
+
+  // 4. الصف السفلي: مخطط دائري مفرغ + ملاحظات مهمة
+  const botY = 1078, botH = 365;
+  // المخطط الدائري (يسار/يمين حسب RTL)
+  roundRectPath(x, 550, botY, 506, botH, 26);
+  x.fillStyle = "#ffffff";
+  x.fill();
+  roundRectPath(x, 550, botY, 506, 68, 26);
+  x.fillStyle = "#0b6b4f";
+  x.fill();
+  x.textAlign = "right";
+  x.fillStyle = "#ffffff";
+  x.font = "bold 30px Tahoma, sans-serif";
+  x.fillText("◔ رسم بياني للمصاريف", 1028, botY + 45);
+
+  const cxD = 710, cyD = botY + 215, rOut = 105, rIn = 62;
+  let ang = -Math.PI / 2;
+  if (totalILS > 0) {
+    rows.forEach(([cat, val], idx) => {
+      const slice = (val / totalILS) * Math.PI * 2;
+      x.beginPath();
+      x.moveTo(cxD, cyD);
+      x.arc(cxD, cyD, rOut, ang, ang + slice);
+      x.closePath();
+      x.fillStyle = rowColors[idx % rowColors.length];
+      x.fill();
+      ang += slice;
+    });
+  } else {
+    x.beginPath(); x.arc(cxD, cyD, rOut, 0, Math.PI * 2);
+    x.fillStyle = "#d1fae5"; x.fill();
+  }
+  x.beginPath(); x.arc(cxD, cyD, rIn, 0, Math.PI * 2);
+  x.fillStyle = "#ffffff"; x.fill();
+  x.textAlign = "center";
+  x.fillStyle = "#0b5d47";
+  x.font = "bold 24px Tahoma, sans-serif";
+  x.fillText(rawFmt(fromILS(totalILS)), cxD, cyD - 4);
+  x.fillStyle = "#6b7280";
+  x.font = "18px Tahoma, sans-serif";
+  x.fillText("الإجمالي", cxD, cyD + 24);
+
+  // وسيلة الإيضاح للمخطط
+  rows.slice(0, 4).forEach(([cat, val], idx) => {
+    const ly = botY + 132 + idx * 46;
+    x.fillStyle = rowColors[idx % rowColors.length];
+    x.beginPath(); x.arc(1010, ly - 8, 10, 0, Math.PI * 2); x.fill();
+    x.textAlign = "right";
+    x.fillStyle = "#1f2937";
+    x.font = "bold 22px Tahoma, sans-serif";
+    x.fillText(cat, 988, ly);
+  });
+
+  // صندوق ملاحظات مهمة
+  roundRectPath(x, 24, botY, 506, botH, 26);
+  x.fillStyle = "#d8efe6";
+  x.fill();
+  roundRectPath(x, 24, botY, 506, 68, 26);
+  x.fillStyle = "#0b6b4f";
+  x.fill();
+  x.textAlign = "right";
+  x.fillStyle = "#ffffff";
+  x.font = "bold 30px Tahoma, sans-serif";
+  x.fillText("💡 ملاحظات مهمة", 502, botY + 45);
+
+  const noteMsg = budget > 0 && totalILS > budget
+    ? "تجاوزت الميزانية المحددة، راجع البنود الكمالية."
+    : "أنت على الطريق الصحيح في إدارة مصاريفك";
+  x.fillStyle = "#064e3b";
+  x.font = "bold 27px Tahoma, sans-serif";
+  x.fillText("✓ " + noteMsg.slice(0, 26), 495, botY + 165);
+  if (noteMsg.length > 26) {
+    x.font = "25px Tahoma, sans-serif";
+    x.fillText(noteMsg.slice(26), 495, botY + 205);
+  }
   x.fillStyle = "#0f766e";
-  x.font = "bold 28px sans-serif";
-  x.fillText(APP_SHARE_NOTE, 1170, footY + 55);
+  x.font = "22px Tahoma, sans-serif";
+  x.fillText(`إعداد: ${APP_AUTHOR}`, 495, botY + 295);
 
-  x.fillStyle = "#6b7f7a";
-  x.font = "26px sans-serif";
-  x.fillText(`المطور: ${APP_AUTHOR} — تطبيق سجل المصاريف (غزة)`, 1170, footY + 105);
+  // 5. التذييل مع رسالة النشر واسم المطور
+  roundRectPath(x, 24, 1468, 1032, 128, 26);
+  x.fillStyle = "#0b5d47";
+  x.fill();
+  x.textAlign = "center";
+  x.fillStyle = "#ffffff";
+  x.font = "bold 30px Tahoma, sans-serif";
+  x.fillText("💚 " + APP_SHARE_NOTE, 540, 1522);
+  x.fillStyle = "#d1fae5";
+  x.font = "24px Tahoma, sans-serif";
+  x.fillText(`تطبيق سجل المصاريف — إعداد وتطوير: ${APP_AUTHOR}`, 540, 1568);
 
   const a = document.createElement("a");
   a.href = cv.toDataURL("image/png");
@@ -623,7 +839,7 @@ $("pdf").onclick = () => {
   a.click();
   say("تم تصدير التقرير ✓");
 };
-
+        
 function renderAll() { theme(); renderTx(); renderDebts(); renderSplit(); renderSupply(); }
 applyRecurring();
 renderAll();
