@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <title>سجل المصاريف — غزة</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f766e">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- شاشة القفل PIN -->
+  <div class="pin-lock" id="pinLock" hidden>
+    <div class="pin-card">
+      <div style="font-size:32px">🔒</div>
+      <h3>أدخل رمز القفل</h3>
+      <input id="pinInput" type="password" inputmode="numeric" maxlength="6" placeholder="••••">
+      <div id="pinErr" class="warn" style="font-size:13px;min-height:18px"></div>
+      <button id="pinUnlock" class="btn-primary" style="width:100%">فتح السجل</button>
+    </div>
+  </div>
+
+  <!-- الشريط العلوي -->
+  <header class="top">
+    <div class="yr">
+      <button id="pv" title="السنة السابقة">‹</button>
+      <span id="yr"></span>
+      <button id="nx" title="السنة التالية">›</button>
+    </div>
+    <div class="top-actions">
+      <button id="btnCurToggle" title="تبديل عملة العرض">₪</button>
+      <button id="btnPrivacy" title="إخفاء المبالغ">👁️</button>
+      <button id="th" title="الوضع الليلي">🌙</button>
+      <button id="mn" title="الإعدادات">⚙️</button>
+    </div>
+  </header>
+
+  <!-- قائمة الإعدادات المقسّمة -->
+  <div class="menu" id="menu">
+    <div class="menu-grp">
+      <div class="menu-lbl">الميزانية والعملات</div>
+      <div class="menu-row">
+        <button id="btnBudget">🎯 الميزانية</button>
+        <button id="btnIncome">💰 الدخل</button>
+        <button id="btnRates">💱 الصرف</button>
+        <button id="btnMembers">👥 الأفراد</button>
+        <button id="btnRecurring">🔁 متكرر</button>
+      </div>
+    </div>
+    <div class="menu-grp">
+      <div class="menu-lbl">التقارير والنسخ الاحتياطي</div>
+      <div class="menu-row">
+        <button id="btnChart">📊 التحليلات</button>
+        <button id="btnCopySummary">📋 واتساب</button>
+        <button id="btnShareWA">📤 مشاركة</button>
+        <button id="btnBackupJSON">💾 JSON</button>
+        <button id="btnRestoreJSON">📂 استعادة JSON</button>
+        <button id="csv">⬇️ CSV</button>
+        <button id="imp">⬆️ استعادة CSV</button>
+        <button id="pdf">📄 تقرير</button>
+      </div>
+    </div>
+    <div class="menu-grp">
+      <div class="menu-lbl">الأمان والبيانات</div>
+      <div class="menu-row">
+        <button id="btnPinSet">🔒 PIN</button>
+        <button id="btnDemo">✨ تجريبي</button>
+        <button id="btnClear" class="warn">🗑️ تفريغ</button>
+      </div>
+    </div>
+    <input type="file" id="jsonFile" accept=".json,application/json" hidden>
+    <input type="file" id="file" accept=".csv,text/csv" hidden>
+    <div id="msg" class="menu-msg"></div>
+  </div>
+
+  <!-- التبويبات الرئيسية -->
+  <nav class="tabs" id="tabs">
+    <button class="tab on" data-tab="tx">المصاريف</button>
+    <button class="tab" data-tab="debts">الديون</button>
+    <button class="tab" data-tab="split">التقسيم</button>
+    <button class="tab" data-tab="supply">التموين</button>
+  </nav>
+
+  <!-- تبويب 1: المصاريف -->
+  <section class="panel" id="panel-tx">
+    <div class="months" id="months"></div>
+
+    <div class="sum">
+      <div class="sum-head">
+        <div>
+          <div class="sum-lbl" id="lbl"></div>
+          <div class="big" id="tot" dir="ltr"></div>
+          <div class="sum-cnt" id="cnt"></div>
+        </div>
+        <button type="button" class="sum-toggle" id="btnToggleBreakdown">التفاصيل ▾</button>
+      </div>
+
+      <div class="balance-row">
+        <span>الدخل: <b id="incVal" dir="ltr">0.00</b></span>
+        <span>المتبقي: <b id="remVal" dir="ltr">0.00</b></span>
+      </div>
+
+      <div class="breakdown" id="breakdown" hidden>
+        <div class="balance-row soft">
+          <span>أساسيات: <b id="essVal" dir="ltr">0.00</b></span>
+          <span>كماليات: <b id="luxVal" dir="ltr">0.00</b></span>
+        </div>
+        <div class="balance-row soft">
+          <span>منح/مساعدات: <b id="aidVal" dir="ltr">0.00</b></span>
+          <label class="chk">
+            <input type="checkbox" id="excludeAid"> استثناء المنح
+          </label>
+        </div>
+      </div>
+
+      <div class="budget-wrap" id="budgetWrap" hidden>
+        <div class="budget-bar"><div class="budget-fill" id="budgetFill"></div></div>
+        <div class="budget-info" id="budgetInfo"></div>
+      </div>
+
+      <div class="chips" id="chips"></div>
+    </div>
+
+    <div class="top3-box" id="top3Box">
+      <div class="top3-title">🔥 أعلى 3 بنود صرفًا</div>
+      <div class="top3-list" id="top3List"></div>
+    </div>
+
+    <div class="quick-filters" id="quickFilters">
+      <button class="qf on" data-qf="all">الكل</button>
+      <button class="qf" data-qf="نقدي">نقدي</button>
+      <button class="qf" data-qf="محفظة">محفظة</button>
+      <button class="qf" data-qf="aid">مساعدات</button>
+    </div>
+
+    <div class="tools-bar">
+      <input id="search" type="search" placeholder="🔍 ابحث في المصاريف أو الملاحظات...">
+      <select id="sort">
+        <option value="date-desc">الأحدث</option>
+        <option value="date-asc">الأقدم</option>
+        <option value="amount-desc">الأعلى</option>
+        <option value="amount-asc">الأقل</option>
+      </select>
+    </div>
+
+    <div class="list" id="list"></div>
+  </section>
+
+  <!-- تبويب 2: الديون -->
+  <section class="panel" id="panel-debts" hidden>
+    <div class="sum compact-sum">
+      <div class="balance-row" style="margin-top:0">
+        <span>لي (مستحقات): <b id="owedToMe" dir="ltr">0.00</b></span>
+        <span>عليّ (ديون): <b id="owedByMe" dir="ltr">0.00</b></span>
+      </div>
+    </div>
+
+    <div class="card-box">
+      <h3>إضافة دين أو دفعة</h3>
+      <div class="grid2">
+        <select id="debtDir">
+          <option value="owe">عليّ (للبقالة/شخص)</option>
+          <option value="lent">لي (عند شخص)</option>
+        </select>
+        <select id="debtStatus">
+          <option value="unpaid">آجل (دين كامل)</option>
+          <option value="partial">دفعة جزئية</option>
+          <option value="paid">مدفوع بالكامل</option>
+        </select>
+      </div>
+      <div class="grid2">
+        <input id="debtParty" placeholder="الاسم (بقالة، صيدلية...)">
+        <input id="debtTotal" type="text" inputmode="decimal" placeholder="المبلغ الكلي أو 50+20">
+      </div>
+      <div class="grid2">
+        <input id="debtPaid" type="text" inputmode="decimal" placeholder="المدفوع الآن">
+        <select id="debtCur">
+          <option value="ILS">₪</option>
+          <option value="USD">$</option>
+          <option value="JOD">JD</option>
+        </select>
+      </div>
+      <div class="grid2">
+        <input id="debtDue" type="date" title="تاريخ الاستحقاق">
+        <input id="debtNote" placeholder="ملاحظة (أدوية، مونة...)">
+      </div>
+      <button id="addDebt" class="btn-primary">إضافة للسجل</button>
+    </div>
+
+    <div class="list" id="debtList"></div>
+  </section>
+
+  <!-- تبويب 3: التقسيم -->
+  <section class="panel" id="panel-split" hidden>
+    <div class="card-box">
+      <h3>تسجيل مصروف مشترك</h3>
+      <div class="grid2">
+        <select id="splitPayer"></select>
+        <input id="splitAmt" type="text" inputmode="decimal" placeholder="المبلغ أو 100/3">
+      </div>
+      <input id="splitDesc" placeholder="الوصف (سكن، طرد مشترك، غاز...)">
+      <button id="addSplit" class="btn-primary">إضافة وتوزيع الحصص</button>
+    </div>
+
+    <div class="card-box">
+      <div class="box-head">
+        <h3>تصفية الحساب</h3>
+        <button id="copySettlement" class="mini-btn">📋 نسخ لواتساب</button>
+      </div>
+      <div id="settlements" class="settlements"></div>
+    </div>
+
+    <div class="list" id="splitList"></div>
+  </section>
+
+  <!-- تبويب 4: التموين -->
+  <section class="panel" id="panel-supply" hidden>
+    <div class="card-box">
+      <h3>التموين والمخزون</h3>
+      <div class="grid3">
+        <input id="supName" placeholder="المادة (غاز، طحين)">
+        <input id="supQty" type="number" inputmode="numeric" placeholder="الكمية">
+        <input id="supMin" type="number" inputmode="numeric" placeholder="التنبيه">
+      </div>
+      <button id="addSupply" class="btn-primary">حفظ المادة</button>
+    </div>
+    <div class="list" id="supplyList"></div>
+
+    <div class="card-box">
+      <h3>قائمة المشتريات</h3>
+      <div class="grid3">
+        <input id="shopName" placeholder="شو بدنا نشتري؟">
+        <input id="shopAmt" type="text" inputmode="decimal" placeholder="تقديري">
+        <button id="addShop" class="btn-primary">إضافة</button>
+      </div>
+    </div>
+    <div class="list" id="shopList"></div>
+  </section>
+
+  <!-- إشعار التراجع -->
+  <div class="toast" id="toast">
+    <span>تم الحذف</span>
+    <button id="undo">تراجع</button>
+  </div>
+
+  <!-- شريط الإدخال السفلي -->
+  <div class="bar" id="txBar">
+    <div class="cats" id="cats"></div>
+    <div class="extra-drawer" id="extraDrawer" hidden>
+      <div class="quick-bar">
+        <button type="button" class="mini-btn on" id="dtToday">اليوم</button>
+        <button type="button" class="mini-btn" id="dtYesterday">أمس</button>
+        <button type="button" class="mini-btn" id="btnRepeatLast" hidden>↻ تكرار آخر عملية</button>
+      </div>
+      <div class="extra-row">
+        <select id="pri">
+          <option value="essential">أساسي</option>
+          <option value="luxury">كمالي</option>
+          <option value="aid">مساعدة/منحة</option>
+        </select>
+        <select id="cur">
+          <option value="ILS">₪</option>
+          <option value="USD">$</option>
+          <option value="JOD">JD</option>
+        </select>
+        <select id="pay">
+          <option value="نقدي">نقدي</option>
+          <option value="محفظة">محفظة</option>
+        </select>
+        <input id="note" placeholder="محل / بسطة">
+      </div>
+    </div>
+    <div class="f">
+      <button type="button" class="opt-btn" id="btnToggleExtra" title="خيارات إضافية">⋯</button>
+      <input id="nm" placeholder="شو صرفت؟">
+      <input id="am" type="text" inputmode="decimal" placeholder="20+15">
+      <button class="go" id="add">+</button>
+    </div>
+  </div>
+
+  <!-- نافذة تعديل العملية -->
+  <div class="modal" id="editModal" hidden>
+    <div class="modal-card">
+      <h3>تعديل العملية</h3>
+      <input id="editNm" placeholder="الوصف">
+      <input id="editAm" type="text" inputmode="decimal" placeholder="المبلغ أو تعبير">
+      <select id="editCat"></select>
+      <div class="grid2">
+        <select id="editPri">
+          <option value="essential">أساسي</option>
+          <option value="luxury">كمالي</option>
+          <option value="aid">مساعدة/منحة</option>
+        </select>
+        <select id="editPay">
+          <option value="نقدي">نقدي</option>
+          <option value="محفظة">محفظة</option>
+        </select>
+      </div>
+      <input id="editNote" placeholder="ملاحظة / مصدر الشراء">
+      <input id="editDate" type="date">
+      <div class="modal-actions">
+        <button id="saveEdit" class="btn-primary">حفظ</button>
+        <button id="cancelEdit">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- نافذة التحليلات -->
+  <div class="modal" id="chartModal" hidden>
+    <div class="modal-card">
+      <h3>توزيع المصاريف</h3>
+      <canvas id="catChart" width="280" height="180"></canvas>
+      <h3>مقارنة شهر بشهر</h3>
+      <canvas id="cmpChart" width="280" height="145"></canvas>
+      <div id="cmpSummary" class="cmp-summary"></div>
+      <div class="modal-actions"><button id="closeChart">إغلاق</button></div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
+
