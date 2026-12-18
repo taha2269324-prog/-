@@ -565,25 +565,64 @@ $("file").onchange = async e => {
   });
   save(); renderAll(); e.target.value = "";
 };
-const APP_AUTHOR = "محمد إيهاب طه";
+const APP_AUTHOR = "محمد إيهاب إسماعيل طه";
 const APP_SHARE_NOTE = "إذا أفادك التطبيق، نرجو نشره ومشاركته مع الأهل والجيران لتعم الفائدة.";
 
 $("pdf").onclick = () => {
-  const list = monthTx(), total = list.reduce((a, t) => a + toILS(t.amt, t.cur || "ILS"), 0);
-  const cv = document.createElement("canvas"); cv.width = 1240; cv.height = 1754; const x = cv.getContext("2d");
-  x.fillStyle = "#fff"; x.fillRect(0, 0, cv.width, cv.height); x.direction = "rtl"; x.textAlign = "right"; x.fillStyle = "#17302b";
-  x.font = "bold 50px sans-serif"; x.fillText(`سجل المصاريف — ${MN[M]} ${Y}`, 1170, 120);
-  x.font = "32px sans-serif"; x.fillText(`الإجمالي: ${rawFmt(fromILS(total))} · ${list.length} عملية`, 1170, 190);
-  x.font = "28px sans-serif"; x.fillStyle = "#0f766e"; x.fillText(`إعداد: ${APP_AUTHOR}`, 1170, 240);
+  const list = monthTx();
+  const total = list.reduce((a, t) => a + toILS(t.amt, t.cur || "ILS"), 0);
+  const cv = document.createElement("canvas");
+  cv.width = 1240;
+  cv.height = 1754;
+  const x = cv.getContext("2d");
+
+  x.fillStyle = "#fff";
+  x.fillRect(0, 0, cv.width, cv.height);
+  x.direction = "rtl";
+  x.textAlign = "right";
+
   x.fillStyle = "#17302b";
-  let y = 310;
-  list.slice(0, 32).forEach(t => { x.fillText(`${t.name} (${t.cat}) — ${rawFmt(t.amt, t.cur || "ILS")}`, 1170, y); y += 43; });
-  x.strokeStyle = "#d1fae5"; x.lineWidth = 3; x.beginPath(); x.moveTo(70, 1615); x.lineTo(1170, 1615); x.stroke();
-  x.font = "bold 28px sans-serif"; x.fillStyle = "#0f766e"; x.fillText(APP_SHARE_NOTE, 1170, 1665);
-  x.font = "25px sans-serif"; x.fillStyle = "#6b7f7a"; x.fillText(`تم الإنشاء بواسطة ${APP_AUTHOR} — تطبيق سجل المصاريف (غزة)`, 1170, 1710);
-  const a = document.createElement("a"); a.href = cv.toDataURL("image/png"); a.download = `masarif-${mk()}.png`; a.click(); say("تم تصدير التقرير ✓");
+  x.font = "bold 50px sans-serif";
+  x.fillText(`سجل المصاريف — ${MN[M]} ${Y}`, 1170, 120);
+
+  x.font = "32px sans-serif";
+  x.fillText(`الإجمالي: ${rawFmt(fromILS(total))} · ${list.length} عملية`, 1170, 190);
+
+  x.fillStyle = "#0f766e";
+  x.font = "bold 30px sans-serif";
+  x.fillText(`إعداد: ${APP_AUTHOR}`, 1170, 245);
+
+  x.fillStyle = "#17302b";
+  x.font = "30px sans-serif";
+  let y = 320;
+  list.slice(0, 28).forEach(t => {
+    x.fillText(`${t.name} (${t.cat}) — ${rawFmt(t.amt, t.cur || "ILS")}`, 1170, y);
+    y += 44;
+  });
+
+  // تذييل مضمون الظهور أسفل البنود مباشرة + خط خفيف
+  const footY = Math.max(y + 40, 1560);
+  x.strokeStyle = "#0f766e";
+  x.lineWidth = 3;
+  x.beginPath();
+  x.moveTo(70, footY);
+  x.lineTo(1170, footY);
+  x.stroke();
+
+  x.fillStyle = "#0f766e";
+  x.font = "bold 28px sans-serif";
+  x.fillText(APP_SHARE_NOTE, 1170, footY + 55);
+
+  x.fillStyle = "#6b7f7a";
+  x.font = "26px sans-serif";
+  x.fillText(`المطور: ${APP_AUTHOR} — تطبيق سجل المصاريف (غزة)`, 1170, footY + 105);
+
+  const a = document.createElement("a");
+  a.href = cv.toDataURL("image/png");
+  a.download = `masarif-${mk()}.png`;
+  a.click();
+  say("تم تصدير التقرير ✓");
 };
-    
 
 function renderAll() { theme(); renderTx(); renderDebts(); renderSplit(); renderSupply(); }
 applyRecurring();
